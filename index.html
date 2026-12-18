@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hira Ops · Logistics Control Tower</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#0a0e1a;--card:#111729;--line:#1f2944;--tx:#e8ecf8;--mu:#8e9ab8;--gold:#d9ae5f;--teal:#3ecfb2;--blue:#5b8def;--red:#ff6b6b;--vio:#b07cff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1200px 500px at 80% -10%,#1a2347 0,transparent 60%),var(--bg);color:var(--tx);font:14px/1.45 -apple-system,Segoe UI,Inter,Roboto,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:16px 28px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#0a0e1acc;backdrop-filter:blur(10px);z-index:5}
+.brand{display:flex;gap:12px;align-items:center}.logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--gold),#8a5cf6);display:grid;place-items:center;font-weight:800;color:#0a0e1a}
+.brand b{font-size:17px;letter-spacing:.2px}.brand small{display:block;color:var(--mu);font-size:11px}
+.pills{display:flex;gap:6px;background:var(--card);padding:4px;border-radius:12px;border:1px solid var(--line)}
+.pills button,.sub button{border:0;background:none;color:var(--mu);padding:8px 16px;border-radius:9px;font:600 13px inherit;cursor:pointer}
+.pills button.on{background:linear-gradient(135deg,var(--gold),#c98f3a);color:#0a0e1a}
+.sub{display:flex;gap:4px;flex-wrap:wrap;padding:14px 28px 0}.sub button{border:1px solid transparent}.sub button.on{color:var(--tx);border-color:var(--line);background:var(--card);box-shadow:inset 0 -2px 0 var(--gold)}
+.wrap{padding:16px 28px 40px;max-width:1500px;margin:auto}
+.drop{display:flex;gap:14px;align-items:center;flex-wrap:wrap;border:1.5px dashed #34426b;border-radius:14px;padding:14px 18px;background:#0e1424}
+.drop.hot{border-color:var(--gold);background:#161d33}.btn{background:var(--gold);color:#0a0e1a;border:0;border-radius:9px;padding:8px 14px;font:700 13px inherit;cursor:pointer}
+.chip{font-size:12px;padding:4px 10px;border-radius:99px;background:#18213a;border:1px solid var(--line);color:var(--mu)}.chip b{color:var(--teal)}
+.flt{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0 4px;color:var(--mu);font-size:12px}
+select,input[type=date]{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font:inherit}
+.grid{display:grid;gap:14px;margin-top:14px}.k{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.g2{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+.card{background:linear-gradient(180deg,#131a30,var(--card));border:1px solid var(--line);border-radius:16px;padding:16px 18px;overflow:hidden}
+.card h3{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--mu);font-weight:600}
+.kpi{position:relative}.kpi:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c,var(--gold))}
+.kpi .v{font-size:28px;font-weight:750;margin:2px 0}.kpi .s{font-size:12px;color:var(--mu)}
+.cv{height:270px;position:relative}
+table{width:100%;border-collapse:collapse;font-size:12.5px}th{color:var(--mu);font-weight:600;text-align:right;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}td{padding:7px 8px;text-align:right;border-bottom:1px solid #182140;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}tr:hover td{background:#161e38}.sc{max-height:420px;overflow:auto}
+.tag{padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700}.ok{background:#12372f;color:var(--teal)}.bad{background:#3d1c24;color:var(--red)}.wn{background:#3b3017;color:var(--gold)}.in{background:#16264a;color:var(--blue)}
+.note{font-size:12px;color:var(--mu);margin-top:10px}.empty{text-align:center;padding:70px 20px;color:var(--mu)}.empty h2{color:var(--tx)}
+</style></head><body>
+<header><div class="brand"><div class="logo">H</div><div><b>Logistics Control Tower</b><small>Hira Fragrances · Meolaa Ops</small></div></div>
+<div class="pills" id="sec"><button data-s="b2c" class="on">B2C · Couriers</button><button data-s="b2b">B2B · Appointments</button></div></header>
+<div class="wrap"><div class="drop" id="drop"><button class="btn" id="pick">Upload reports</button><input id="fi" type="file" multiple accept=".xlsx,.xls" hidden>
+<span class="note" style="margin:0">Drop Uniware + courier reports (Shadowfax, Blitz, Delhivery, Xpress Bees) and/or the Appointment Tracker. Files are read in your browser and never uploaded.</span><span id="chips" style="display:flex;gap:6px;flex-wrap:wrap"></span></div>
+<div id="flt" class="flt"></div></div>
+<div class="sub" id="sub"></div><div class="wrap" style="padding-top:0"><div id="view"></div></div>
+<script>
+//CORE_START
+const DAY=864e5,IST=19800000,nk=s=>String(s==null?'':s).trim();
+function dt(v){if(v==null||v===''||v==='-')return null;if(typeof v==='number')return v>20000?Math.round((v-25569)*DAY):null;if(v instanceof Date)return v.getTime()-v.getTimezoneOffset()*6e4;const s=String(v).trim();if(!s||s==='-')return null;if(/Z$/.test(s)){const t=Date.parse(s);return isNaN(t)?null:t+IST}const t=Date.parse(s.replace(' ','T')+'Z');return isNaN(t)?null:t}
+const dd=t=>t==null?null:Math.floor(t/DAY),today=()=>Math.floor((Date.now()+IST)/DAY);
+function kind(H){const s=new Set(H);if(s.has('Sale Order Item Code'))return'uni';if(s.has('shippingid'))return'xb';if(s.has('Waybill'))return'dl';if(s.has('Picked Timestamp'))return'sf';if(s.has('Cost Policy')&&s.has('AWB Number'))return'bl';if(s.has('PO Number')&&s.has('Appointment ID'))return'b2b';return null}
+function objs(a,h){const H=a[h].map(nk);return a.slice(h+1).map(r=>{const o={};H.forEach((k,i)=>{if(k&&o[k]===undefined)o[k]=r[i]});return o})}
+const isDel=s=>/deliver/i.test(s||'')&&!/rto|return|undeliver|out for/i.test(s||'');
+const MAP={
+sf:r=>({a:nk(r['AWB Number']),p:dt(r['Picked Timestamp']),s:r['Order Status']||r['Status'],d:dt(r['Delivery Date']),e:dt(r['Estimated Delivery Date'])}),
+bl:r=>({a:nk(r['AWB Number']),p:dt(r['Pickup Time']),s:r['Shipment Status'],d:isDel(r['Shipment Status'])?dt(r['Shipment Modification Date']):null,e:dt(r['Estimate Delivery Date']),c:+r['Estimated Shipping Cost']||null}),
+dl:r=>({a:nk(r['Waybill']),p:dt(r['Pick Up Date']),s:r['Current Status'],d:dt(r['Delivered Date']),e:dt(r['Promised Delivery Date'])??dt(r['Estimated Delivery Date'])}),
+xb:r=>({a:nk(r['shippingid']),p:dt(r['shippingdate']),s:r['shipping_status']||r['clientstatus'],d:dt(r['deliverydate']),e:dt(r['edd'])})};
+function st(s){s=nk(s).toLowerCase();if(!s)return'In Transit';if(/cancel/.test(s))return'Cancelled';if(/rto|rts|return/.test(s))return'RTO';if(/lost|dispos|destroy/.test(s))return'Lost';
+if(/undeliver|out for|failed|not attempted|not contactable|reattempt/.test(s))return'In Transit';if(/deliver/.test(s))return'Delivered';
+if(/new|created|awb gen|ready|pickup sched|manifest|pending (pickup|dispatch)|packed|picking|fulfillable|processing|pickup fail/.test(s))return'Pending Dispatch';return'In Transit'}
+const SUB={a:'Within City',b:'Metro',c:'Special Location',d:'Within Zone',e:'ROI'},REG={N:'North',S:'South',E:'East',W:'West'},SHIPPED=['Delivered','In Transit','RTO','Lost'];
+function build(uni,cour,CFG,opt={}){const O=new Map(),T=today();
+for(const r of uni){const trk=nk(r['Tracking Number']),oc=nk(r['Display Order Code']),key=trk||'O:'+oc;let o=O.get(key);
+if(!o){o={oc,trk,items:0,sub:0,cod:0,w:0,od:null,cr:nk(r['Shipping Courier']).toUpperCase(),city:nk(r['Shipping Address City']),state:nk(r['Shipping Address State']),fac:nk(r['Facility']),uc:r['Shipping Courier Status'],dsp:dt(r['Dispatch Date']),dl:dt(r['Delivery Time']),canc:true};O.set(key,o)}
+o.items++;o.sub+=+r['Subtotal']||0;o.cod=o.cod||(+r['COD']?1:0);o.w=Math.max(o.w,+r['Weight']||0);o.canc=o.canc&&r['Sale Order Item Status']==='CANCELLED';
+const od=dt(r['Order Date as dd/mm/yyyy hh:MM:ss']??r['Order Date']);if(od&&(!o.od||od<o.od))o.od=od}
+const out=[];
+for(const o of O.values()){if(o.canc)continue;const c=o.trk?cour.get(o.trk):null;o.src=c?'courier':'uniware';
+o.st=!o.trk?'Pending Dispatch':st(c&&c.s?c.s:o.uc);const p=(c&&c.p)??o.dsp,d=o.st==='Delivered'?((c&&c.d)??o.dl):null,e=c?c.e:null;
+o.p=p;o.d=d;o.e=e;o.o2s=p&&o.od?dd(p)-dd(o.od):null;o.s2d=d&&p?dd(d)-dd(p):null;o.o2d=d&&o.od?dd(d)-dd(o.od):null;
+o.sla=null;if(o.st==='Delivered'&&e&&d){o.late=dd(d)-dd(e);o.sla=o.late>0?'Breached':'On time'}else if(o.st==='In Transit'&&e){o.over=T-dd(e);o.sla=o.over>0?'Out of TAT':'In TAT'}
+const k=(o.fac+o.city).toLowerCase();let z=CFG.zc[k];o.zfb=false;if(!z){z=CFG.zs[(o.fac+o.state).toLowerCase()];o.zfb=true}z=z||'??';o.sz=z[0];o.rg=REG[z[1]]||'?';
+o.cp=CFG.cm[o.cr]||(o.cr?'Unmapped':'Not assigned');o.shipped=SHIPPED.includes(o.st);let rate=(CFG.rates[o.cp]||{})[o.sz];if(o.cp==='Blitz'&&opt.blitzEst&&c&&c.c)rate=c.c;
+o.fwd=o.shipped&&rate?rate:0;o.rto=o.st==='RTO'?o.fwd:0;const cd=CFG.cod[o.cp];o.codc=o.cod&&cd&&(o.st==='Delivered'||o.st==='In Transit')?Math.max(o.sub*cd[0],cd[1]):0;
+o.cost=o.fwd+o.rto+o.codc;o.noRate=o.shipped&&!rate;o.pay=o.cod?'COD':'Prepaid';out.push(o)}
+return out}
+//CORE_END
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));
+const f0=n=>isFinite(n)?Math.round(n).toLocaleString('en-IN'):'–',f1=(n,d=1)=>isFinite(n)?n.toFixed(d):'–',pc=(a,b)=>b?(100*a/b).toFixed(1)+'%':'–',rs=n=>isFinite(n)?'₹'+f0(n):'–',
+cr=n=>n>=1e7?'₹'+(n/1e7).toFixed(2)+' Cr':n>=1e5?'₹'+(n/1e5).toFixed(2)+' L':rs(n),avg=(a,f)=>{const v=a.map(f).filter(x=>x!=null&&isFinite(x));return v.length?v.reduce((s,x)=>s+x,0)/v.length:NaN};
+const COL={Delivered:'#3ecfb2','In Transit':'#5b8def',RTO:'#ff6b6b','Pending Dispatch':'#d9ae5f',Lost:'#b07cff'};
+let CFG,UNI=[],COUR=new Map(),FILES=[],ORD=[],B2B=[],V={s:'b2c',t:'ov'},CH={},F={cp:'',pay:'',blitzEst:false};
+Chart.defaults.color='#8e9ab8';Chart.defaults.borderColor='#1f2944';
+function ch(id,type,labels,sets,o={}){if(CH[id])CH[id].destroy();CH[id]=new Chart($('#'+id),{type,data:{labels,datasets:sets},options:Object.assign({responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{boxWidth:10}}},scales:type==='doughnut'?{}:{x:{stacked:!!o.st,grid:{display:false}},y:{stacked:!!o.st}}},o.opt||{})})}
+const cv=id=>`<div class="cv"><canvas id="${id}"></canvas></div>`,card=(t,b,x='')=>`<div class="card" ${x}><h3>${t}</h3>${b}</div>`,
+kpi=(t,v,s,c)=>`<div class="card kpi" style="--c:${c||'var(--gold)'}"><h3>${t}</h3><div class="v">${v}</div><div class="s">${s||''}</div></div>`,
+tag=(t,c)=>`<span class="tag ${c}">${t}</span>`;
+function tbl(cols,rows,mx=200){return`<div class="sc"><table><tr>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr>${rows.slice(0,mx).map(r=>`<tr>${cols.map(c=>`<td>${c[1](r)}</td>`).join('')}</tr>`).join('')}</table></div>`}
+function grp(a,f){const m=new Map();for(const o of a){const k=f(o);if(!m.has(k))m.set(k,[]);m.get(k).push(o)}return[...m.entries()]}
+function S(a){const c=s=>a.filter(o=>o.st===s).length,sh=a.filter(o=>o.shipped),on=a.filter(o=>o.sla==='On time').length,br=a.filter(o=>o.sla==='Breached').length;
+return{n:a.length,sh:sh.length,dl:c('Delivered'),ro:c('RTO'),tr:c('In Transit'),pd:c('Pending Dispatch'),lo:c('Lost'),on,br,ot:a.filter(o=>o.sla==='Out of TAT').length,o2s:avg(a,o=>o.o2s),s2d:avg(a,o=>o.s2d),o2d:avg(a,o=>o.o2d),cpo:avg(sh,o=>o.cost),cost:sh.reduce((s,o)=>s+o.cost,0),w:avg(a,o=>o.w)}}
+const cur=()=>ORD.filter(o=>(!F.from||dd(o.od)>=F.from)&&(!F.to||dd(o.od)<=F.to)&&(!F.cp||o.cp===F.cp)&&(!F.pay||o.pay===F.pay));
+function csv(name,cols,rows){const t=[cols.map(c=>c[0]).join(',')].concat(rows.map(r=>cols.map(c=>'"'+String(c[2]?c[2](r):c[1](r)).replace(/"/g,'""')+'"').join(','))).join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download=name;a.click()}
+const day=n=>new Date(n*DAY).toISOString().slice(0,10);
+
+/* ---------- B2C views ---------- */
+const B2C={ov:'Overview',cs:'Couriers & SLA',co:'Cost',ge:'Geography',ac:'Action list'};
+function vOv(a){const s=S(a),dq=[['No courier report matched (using Uniware status)',a.filter(o=>o.src==='uniware'&&o.trk).length],['Zone via state fallback (city not in table)',a.filter(o=>o.zfb).length],['Shipped but no rate found (cost ₹0)',a.filter(o=>o.noRate).length]];
+const days=grp(a.filter(o=>o.od),o=>dd(o.od)).sort((x,y)=>x[0]-y[0]),sts=Object.keys(COL);
+return{h:`<div class="grid k">${kpi('Orders',f0(s.n),f0(s.sh)+' handed to courier')}${kpi('Delivered',pc(s.dl,s.sh),f0(s.dl)+' orders','var(--teal)')}${kpi('RTO',pc(s.ro,s.sh),f0(s.ro)+' orders','var(--red)')}${kpi('SLA adherence',pc(s.on,s.on+s.br),f0(s.br)+' breached · '+f0(s.ot)+' out of TAT','var(--blue)')}${kpi('Order → Delivered',f1(s.o2d)+' d','Order→Ship '+f1(s.o2s)+' d · Ship→Del '+f1(s.s2d)+' d','var(--vio)')}${kpi('Cost / order',rs(s.cpo),'Total '+cr(s.cost))}</div>
+<div class="grid g2">${card('Orders per day by status',cv('c1'))}${card('Status mix',cv('c2'))}</div>
+<div class="grid g2">${card('Courier snapshot',tbl([['Courier',r=>r[0]],['Orders',r=>f0(r[1].n)],['Delivered',r=>pc(r[1].dl,r[1].sh)],['RTO',r=>pc(r[1].ro,r[1].sh)],['SLA',r=>pc(r[1].on,r[1].on+r[1].br)],['O2D (d)',r=>f1(r[1].o2d)],['CPO',r=>rs(r[1].cpo)]],grp(a,o=>o.cp).map(([k,v])=>[k,S(v)]).sort((x,y)=>y[1].n-x[1].n)))}
+${card('Data checks',dq.map(d=>`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #182140"><span>${d[0]}</span>${tag(f0(d[1]),d[1]?'wn':'ok')}</div>`).join('')+'<div class="note">One row per order: items merged, shipment cost and COD charge counted once.</div>')}</div>`,
+fn:()=>{ch('c1','bar',days.map(d=>day(d[0]).slice(5)),sts.map(k=>({label:k,backgroundColor:COL[k],data:days.map(d=>d[1].filter(o=>o.st===k).length)})),{st:1});ch('c2','doughnut',sts,[{data:sts.map(k=>a.filter(o=>o.st===k).length),backgroundColor:sts.map(k=>COL[k]),borderWidth:0}],{opt:{cutout:'62%'}})}}}
+function vCs(a){const eq=v=>{const d=v.filter(o=>o.st==='Delivered'&&o.e&&o.d);return d.length?d.filter(o=>dd(o.e)===dd(o.d)).length/d.length:0},g=grp(a.filter(o=>o.shipped),o=>o.cp).map(([k,v])=>[k,S(v),eq(v)]).sort((x,y)=>y[1].n-x[1].n),late=[1,2,3,4].map(n=>a.filter(o=>o.sla==='Breached'&&(n<4?o.late===n:o.late>=4)).length);
+return{h:`<div class="grid g2">${card('Adherence vs breach by courier',cv('c1'))}${card('How late are breaches (days past EDD)',cv('c2'))}</div>
+${card('Courier scorecard',tbl([['Courier',r=>r[0]],['Shipped',r=>f0(r[1].sh)],['Delivered',r=>pc(r[1].dl,r[1].sh)],['RTO',r=>pc(r[1].ro,r[1].sh)],['On time',r=>f0(r[1].on)],['Breached',r=>f0(r[1].br)],['Adherence',r=>{const p=r[1].on/(r[1].on+r[1].br);return tag(pc(r[1].on,r[1].on+r[1].br),p>=.85?'ok':p>=.7?'wn':'bad')}],['Out of TAT',r=>f0(r[1].ot)],['EDD = delivery day',r=>tag(f0(100*r[2])+'%',r[2]>=.85?'wn':'ok')],['O2S',r=>f1(r[1].o2s)],['S2D',r=>f1(r[1].s2d)],['O2D',r=>f1(r[1].o2d)]],g),'style="margin-top:14px"')}
+<div class="note">SLA = delivered date vs courier EDD (day level). Amber "EDD = delivery day" means that courier rewrites its EDD to the delivery date once delivered, so its adherence reads close to 100% and is not a real promise check. Blitz timestamps are converted to IST.</div>`,
+fn:()=>{ch('c1','bar',g.map(x=>x[0]),[['On time','on','#3ecfb2'],['Breached','br','#ff6b6b'],['Out of TAT','ot','#d9ae5f']].map(([l,k,c])=>({label:l,backgroundColor:c,data:g.map(x=>x[1][k])})),{st:1});ch('c2','bar',['1 day','2 days','3 days','4+ days'],[{label:'Breached orders',data:late,backgroundColor:'#ff6b6b'}])}}}
+function vCo(a){const sh=a.filter(o=>o.shipped),s=S(a),fw=sh.reduce((t,o)=>t+o.fwd,0),rt=sh.reduce((t,o)=>t+o.rto,0),cd=sh.reduce((t,o)=>t+o.codc,0),cps=[...new Set(sh.map(o=>o.cp))],W=[['≤500 g',w=>w<=500],['501–750 g',w=>w>500&&w<=750],['751–1000 g',w=>w>750&&w<=1000],['>1 kg',w=>w>1000]];
+const mx=Math.max(...grp(sh,o=>o.cp+o.sz).map(([,v])=>avg(v,o=>o.cost)).filter(isFinite),1);
+return{h:`<div class="grid k">${kpi('Total logistics cost',cr(s.cost),f0(s.sh)+' shipped orders')}${kpi('Cost per order',rs(s.cpo),'Avg of order-level cost','var(--teal)')}${kpi('Forward freight',cr(fw),pc(fw,s.cost)+' of cost','var(--blue)')}${kpi('RTO freight',cr(rt),pc(rt,s.cost)+' of cost','var(--red)')}${kpi('COD charges',cr(cd),pc(cd,s.cost)+' of cost','var(--vio)')}${kpi('Avg weight',f0(s.w)+' g','Uniware package weight')}</div>
+<div class="grid g2">${card('Cost per order by courier',cv('c1'))}${card('Cost per order by weight band',tbl([['Band',r=>r[0]],['Orders',r=>f0(r[1].length)],['Avg cost',r=>rs(avg(r[1],o=>o.cost))],['RTO %',r=>pc(r[1].filter(o=>o.st==='RTO').length,r[1].length)]],W.map(([l,f])=>[l,sh.filter(o=>f(o.w))])))}</div>
+${card('Courier × sub-zone: average cost per order (orders)',tbl([['Courier',r=>r],...Object.entries(SUB).map(([k,l])=>[l,r=>{const v=sh.filter(o=>o.cp===r&&o.sz===k),c=avg(v,o=>o.cost);return v.length?`<span style="background:rgba(217,174,95,${.08+.5*c/mx});padding:3px 8px;border-radius:6px">${rs(c)} <small style="color:var(--mu)">(${v.length})</small></span>`:'–'}])],cps),'style="margin-top:14px"')}
+<div class="note">Cost = flat rate by courier × sub-zone (your rate card) + RTO freight again for RTOs + COD charge (max of % of order value, minimum). Rate-card COD charge is applied once per order. Tick "Blitz portal cost" in filters to use Blitz's own estimated freight instead of the card.</div>`,
+fn:()=>ch('c1','bar',cps,[{label:'Cost per order (₹)',data:cps.map(c=>avg(sh.filter(o=>o.cp===c),o=>o.cost)),backgroundColor:'#d9ae5f'}])}}
+function vGe(a){const g=grp(a.filter(o=>o.state),o=>o.state).map(([k,v])=>[k,S(v)]).sort((x,y)=>y[1].n-x[1].n),t=g.slice(0,12);
+return{h:`<div class="grid g2">${card('RTO % — top 12 states by volume',cv('c1'))}${card('Orders by sub-zone',cv('c2'))}</div>${card('State performance',tbl([['State',r=>esc(r[0])],['Orders',r=>f0(r[1].n)],['Delivered',r=>pc(r[1].dl,r[1].sh)],['RTO',r=>pc(r[1].ro,r[1].sh)],['SLA',r=>pc(r[1].on,r[1].on+r[1].br)],['O2D (d)',r=>f1(r[1].o2d)],['CPO',r=>rs(r[1].cpo)]],g,60),'style="margin-top:14px"')}`,
+fn:()=>{ch('c1','bar',t.map(x=>x[0]),[{label:'RTO %',data:t.map(x=>100*x[1].ro/(x[1].sh||1)),backgroundColor:'#ff6b6b'}],{opt:{indexAxis:'y',plugins:{legend:{display:false}}}});const sz=Object.keys(SUB);ch('c2','doughnut',sz.map(k=>SUB[k]),[{data:sz.map(k=>a.filter(o=>o.sz===k).length),backgroundColor:['#3ecfb2','#5b8def','#b07cff','#d9ae5f','#ff6b6b'],borderWidth:0}],{opt:{cutout:'60%'}})}}}
+function acts(a){const T=today(),r=[];for(const o of a){let i=null,d=0;if(o.st==='Pending Dispatch'&&o.od&&T-dd(o.od)>=2){i='Not handed over';d=T-dd(o.od)}else if(o.sla==='Out of TAT'){i='Past EDD, in transit';d=o.over}else if(o.st==='RTO'&&o.p){i='RTO in progress';d=T-dd(o.p)}if(i)r.push({o,i,d})}return r.sort((x,y)=>y.d-x.d)}
+function vAc(a){const r=acts(a),n=k=>r.filter(x=>x.i===k).length,cols=[['Order',x=>esc(x.o.oc)],['AWB',x=>esc(x.o.trk||'–')],['Courier',x=>x.o.cp],['City',x=>esc(x.o.city)],['Payment',x=>x.o.pay],['Issue',x=>tag(x.i,x.i==='RTO in progress'?'bad':x.i==='Not handed over'?'wn':'in')],['Days',x=>x.d]];
+return{h:`<div class="grid k">${kpi('Not handed over (2d+)',n('Not handed over'),'Pending dispatch','var(--gold)')}${kpi('Past EDD, in transit',n('Past EDD, in transit'),'Chase the courier','var(--blue)')}${kpi('RTO in progress',n('RTO in progress'),'Reverse shipments','var(--red)')}</div>
+${card('Orders needing action <button class="btn" style="float:right;padding:4px 10px" id="dl">Download CSV</button>',tbl(cols,r,150)+'<div class="note">Showing top 150 by days; CSV has all. Order number, AWB and city only — no customer details.</div>','style="margin-top:14px"')}`,fn:()=>$('#dl').onclick=()=>csv('action-list.csv',cols,r)}}
+
+/* ---------- B2B ---------- */
+const B2BT={ov:'Overview',dv:'Delivery & appointments',op:'Open POs'};
+function b2bRows(){return B2B.filter(r=>r['PO Number']).map(r=>{const g=k=>r[k],o={po:nk(g('PO Number')),pl:nk(g('Platform / Customer')),wh:nk(g('Delivery Location / Warehouse')),pd:dt(g('PO Date')),ex:dt(g('PO Expiry Date')),inv:dt(g('Invoice Date')),dsp:dt(g('Dispatch Date')),del:dt(g('Delivery Date')),ap:dt(g('Final Appointment Date'))??dt(g('Appointment Date')),val:+g('Invoice Value (₹)')||0,q:+g('Diapatched Qty')||+g('Invoice Qty')||0,ls:nk(g('Logistics Status')),os:nk(g('Overall Status'))||'PO Received',slot:/no slot/i.test(nk(g('Final Appointment Date')))};
+o.done=o.os==='Delivered';o.miss=/miss/i.test(o.ls);o.ad=o.done&&o.ap&&o.del?(dd(o.del)<=dd(o.ap)?'On time':'Late'):o.miss?'Missed':o.slot?'No slot':null;
+const D=(x,y)=>x!=null&&y!=null?dd(y)-dd(x):null;o.p2i=D(o.pd,o.inv);o.i2d=D(o.inv,o.dsp);o.d2l=D(o.dsp,o.del);o.p2l=D(o.pd,o.del);o.age=o.pd?today()-dd(o.pd):null;o.left=o.ex?dd(o.ex)-today():null;return o})}
+function bOv(b){const d=b.filter(o=>o.done),w=b.filter(o=>o.ad==='On time'||o.ad==='Late'),sts=['PO Received','Dispatched','In Transit','Delivered'],pl=[...new Set(b.map(o=>o.pl))],mo=grp(b.filter(o=>o.pd),o=>day(dd(o.pd)).slice(0,7)).sort((x,y)=>x[0]<y[0]?-1:1);
+return{h:`<div class="grid k">${kpi('Purchase orders',f0(b.length),pl.length+' platforms')}${kpi('Invoice value',cr(b.reduce((s,o)=>s+o.val,0)),f0(b.reduce((s,o)=>s+o.q,0))+' units dispatched','var(--teal)')}${kpi('Delivered',pc(d.length,b.length),f0(d.length)+' POs','var(--blue)')}${kpi('Appointment adherence',pc(w.filter(o=>o.ad==='On time').length,w.length),f0(b.filter(o=>o.miss).length)+' missed deliveries','var(--red)')}${kpi('PO → Delivery',f1(avg(b,o=>o.p2l))+' d','Invoice→Dispatch '+f1(avg(b,o=>o.i2d))+' d','var(--vio)')}${kpi('Open POs',f0(b.length-d.length),f0(b.filter(o=>!o.done&&o.left!=null&&o.left<0).length)+' past expiry')}</div>
+<div class="grid g2">${card('Pipeline status',cv('c1'))}${card('POs & invoice value by platform',cv('c2'))}</div>${card('POs raised per month',cv('c3'),'style="margin-top:14px"')}`,
+fn:()=>{ch('c1','doughnut',sts,[{data:sts.map(s=>b.filter(o=>o.os===s).length),backgroundColor:['#d9ae5f','#b07cff','#5b8def','#3ecfb2'],borderWidth:0}],{opt:{cutout:'62%'}});ch('c2','bar',pl,[{label:'POs',data:pl.map(p=>b.filter(o=>o.pl===p).length),backgroundColor:'#5b8def'},{label:'Value (₹ L)',data:pl.map(p=>b.filter(o=>o.pl===p).reduce((s,o)=>s+o.val,0)/1e5),backgroundColor:'#d9ae5f'}]);ch('c3','bar',mo.map(x=>x[0]),[{label:'POs',data:mo.map(x=>x[1].length),backgroundColor:'#3ecfb2'}],{opt:{plugins:{legend:{display:false}}}})}}}
+function bDv(b){const g=grp(b,o=>o.pl).map(([k,v])=>[k,v]),wh=grp(b.filter(o=>o.ad==='Missed'),o=>o.wh).sort((x,y)=>y[1].length-x[1].length).slice(0,10),A=['On time','Late','Missed','No slot'];
+return{h:`<div class="grid g2">${card('Appointment outcome by platform',cv('c1'))}${card('Average days per stage',cv('c2'))}</div>
+<div class="grid g2" style="margin-top:14px">${card('Platform scorecard',tbl([['Platform',r=>r[0]],['POs',r=>r[1].length],['Delivered',r=>pc(r[1].filter(o=>o.done).length,r[1].length)],['PO→Inv',r=>f1(avg(r[1],o=>o.p2i))],['Inv→Disp',r=>f1(avg(r[1],o=>o.i2d))],['Disp→Del',r=>f1(avg(r[1],o=>o.d2l))],['PO→Del',r=>f1(avg(r[1],o=>o.p2l))],['Missed',r=>r[1].filter(o=>o.miss).length]],g))}
+${card('Warehouses with most missed deliveries',tbl([['Warehouse',r=>esc(r[0])],['Missed',r=>tag(r[1].length,'bad')]],wh))}</div>`,
+fn:()=>{ch('c1','bar',g.map(x=>x[0]),A.map((a,i)=>({label:a,backgroundColor:['#3ecfb2','#d9ae5f','#ff6b6b','#6b7280'][i],data:g.map(x=>x[1].filter(o=>o.ad===a).length)})),{st:1});const S3=[['PO→Invoice','p2i'],['Invoice→Dispatch','i2d'],['Dispatch→Delivery','d2l']];ch('c2','bar',g.map(x=>x[0]),S3.map(([l,k],i)=>({label:l,backgroundColor:['#5b8def','#b07cff','#3ecfb2'][i],data:g.map(x=>avg(x[1],o=>o[k]))})),{st:1})}}}
+function bOp(b){const r=b.filter(o=>!o.done).sort((x,y)=>(x.left??999)-(y.left??999)),cols=[['PO',o=>esc(o.po)],['Platform',o=>o.pl],['Warehouse',o=>esc(o.wh)],['PO date',o=>o.pd?day(dd(o.pd)):'–'],['Expiry',o=>o.ex?day(dd(o.ex)):'–'],['Days to expiry',o=>o.left==null?'–':tag(o.left,o.left<0?'bad':o.left<=3?'wn':'ok')],['Appointment',o=>o.ap?day(dd(o.ap)):o.slot?'No slot':'–'],['Status',o=>tag(o.os,'in')+(o.miss?' '+tag('Missed','bad'):'')],['Age (d)',o=>o.age??'–']];
+return{h:card('Open POs — soonest expiry first <button class="btn" style="float:right;padding:4px 10px" id="dl">Download CSV</button>',tbl(cols,r,200)+`<div class="note">${r.length} open POs. Red = past PO expiry.</div>`),fn:()=>$('#dl').onclick=()=>csv('open-pos.csv',cols,r)}}
+
+/* ---------- shell ---------- */
+function render(){const sec=V.s,T=sec==='b2c'?B2C:B2BT;if(!T[V.t])V.t=Object.keys(T)[0];
+$('#sub').innerHTML=Object.entries(T).map(([k,l])=>`<button data-t="${k}" class="${V.t===k?'on':''}">${l}</button>`).join('');
+const has=sec==='b2c'?ORD.length:B2B.length;
+$('#flt').innerHTML=sec==='b2c'&&ORD.length?`From <input type="date" id="ff" value="${F.from?day(F.from):''}"> To <input type="date" id="ft" value="${F.to?day(F.to):''}"> Courier <select id="fc"><option value="">All</option>${[...new Set(ORD.map(o=>o.cp))].sort().map(c=>`<option ${F.cp===c?'selected':''}>${c}</option>`).join('')}</select> Payment <select id="fp"><option value="">All</option><option ${F.pay==='COD'?'selected':''}>COD</option><option ${F.pay==='Prepaid'?'selected':''}>Prepaid</option></select> <label><input type="checkbox" id="fb" ${F.blitzEst?'checked':''}> Blitz portal cost</label>`:'';
+if(!has){$('#view').innerHTML=`<div class="empty"><h2>${sec==='b2c'?'Drop your B2C reports':'Drop the Appointment Tracker'}</h2><p>${sec==='b2c'?'Uniware download + any of Shadowfax, Blitz, Delhivery, Xpress Bees reports. Files are detected automatically.':'The PO-to-Delivery Appointment Tracker (.xlsx).'}</p></div>`;return}
+let x;if(sec==='b2c'){const a=cur();x={ov:vOv,cs:vCs,co:vCo,ge:vGe,ac:vAc}[V.t](a)}else{const b=b2bRows();x={ov:bOv,dv:bDv,op:bOp}[V.t](b)}
+if(typeof x.h==='string'){$('#view').innerHTML=x.h;x.fn&&x.fn()}else{$('#view').innerHTML=x.h;x.fn()}
+const bind=(i,f)=>{const e=$(i);if(e)e.onchange=()=>{f(e);render()}};bind('#ff',e=>F.from=e.value?Math.floor(Date.parse(e.value)/DAY):null);bind('#ft',e=>F.to=e.value?Math.floor(Date.parse(e.value)/DAY):null);bind('#fc',e=>F.cp=e.value);bind('#fp',e=>F.pay=e.value);
+const fb=$('#fb');if(fb)fb.onchange=()=>{F.blitzEst=fb.checked;ORD=build(UNI,COUR,CFG,{blitzEst:F.blitzEst});render()}}
+function chips(){$('#chips').innerHTML=FILES.map(f=>`<span class="chip">${esc(f.n)} · <b>${{uni:'Uniware',sf:'Shadowfax',bl:'Blitz',dl:'Delhivery',xb:'Xpress Bees',b2b:'Appointment Tracker','?':'unrecognised'}[f.k]}</b> · ${f0(f.c)} rows</span>`).join('')}
+async function load(files){const btn=$('#pick');btn.textContent='Reading…';
+for(const f of files){try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}),sn=wb.SheetNames.find(n=>/appointment/i.test(n))||wb.SheetNames[0],a=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null});let hi=-1,k=null;
+for(let i=0;i<Math.min(6,a.length);i++){k=kind(a[i].map(nk));if(k){hi=i;break}}
+if(!k){FILES.push({n:f.name,k:'?',c:0});continue}const R=objs(a,hi);if(k==='uni')UNI=R;else if(k==='b2b')B2B=R;else for(const r of R){const m=MAP[k](r);if(m.a&&!COUR.has(m.a))COUR.set(m.a,m)}FILES.push({n:f.name,k,c:R.length})}catch(e){FILES.push({n:f.name,k:'?',c:0})}}
+btn.textContent='Upload reports';chips();if(UNI.length){ORD=build(UNI,COUR,CFG,{blitzEst:F.blitzEst});const ds=ORD.map(o=>dd(o.od)).filter(Boolean);if(!F.from&&ds.length){F.from=Math.min(...ds);F.to=Math.max(...ds)}}
+if(B2B.length&&!UNI.length)V={s:'b2b',t:'ov'};setSec(V.s)}
+function setSec(s){V.s=s;document.querySelectorAll('#sec button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));render()}
+$('#sec').onclick=e=>e.target.dataset.s&&setSec(e.target.dataset.s);$('#sub').onclick=e=>{if(e.target.dataset.t){V.t=e.target.dataset.t;render()}};
+$('#pick').onclick=()=>$('#fi').click();$('#fi').onchange=e=>load([...e.target.files]);
+const dz=$('#drop');['dragover','dragenter'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('hot')}));['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('hot')}));dz.addEventListener('drop',e=>load([...e.dataTransfer.files]));
+fetch('config.json').then(r=>r.json()).then(c=>{CFG=c;render()}).catch(()=>{$('#view').innerHTML='<div class="empty"><h2>config.json not found</h2><p>Open this page from GitHub Pages (or a local server) with config.json beside index.html.</p></div>'});
+</script></body></html>
